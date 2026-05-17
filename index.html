@@ -1,0 +1,681 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GPT-Image-2 本地图片工具</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --panel: #ffffff;
+      --border: #d9e2ec;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f172a;
+      --accent: linear-gradient(135deg, #0891b2, #2563eb);
+      --success: #0f766e;
+      --warn-bg: #ecfeff;
+      --warn-border: #a5f3fc;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      color: var(--text);
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 52%, #eef2f7 100%);
+    }
+
+    .page {
+      width: min(1200px, calc(100% - 32px));
+      margin: 28px auto;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+      padding: 24px;
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #0e7490;
+      font-weight: 700;
+      margin: 0 0 8px;
+    }
+
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { font-size: 34px; margin-bottom: 12px; }
+    h2 { font-size: 22px; margin-bottom: 8px; }
+    p.desc, .muted { color: var(--muted); line-height: 1.7; }
+
+    .summary {
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: #155e75;
+      border-radius: 20px;
+      padding: 14px 16px;
+      font-size: 12px;
+      line-height: 1.7;
+      min-width: 220px;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    .modes {
+      display: flex;
+      gap: 10px;
+      margin: 22px 0;
+    }
+
+    .mode-btn, .ghost-btn, .primary-btn {
+      border: none;
+      border-radius: 18px;
+      padding: 12px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .mode-btn {
+      background: #e2e8f0;
+      color: #475569;
+    }
+
+    .mode-btn.active {
+      background: #0f172a;
+      color: white;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: #475569;
+      margin-bottom: 6px;
+    }
+
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #fff;
+      padding: 14px 15px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: #06b6d4;
+      box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.12);
+    }
+
+    textarea {
+      min-height: 168px;
+      resize: vertical;
+      line-height: 1.7;
+    }
+
+    .size-note {
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #64748b;
+    }
+
+    .upload-box {
+      margin-top: 16px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 22px;
+      background: #f8fafc;
+      padding: 16px;
+      display: none;
+    }
+
+    .upload-box.show { display: block; }
+
+    .upload-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .upload-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #0f172a;
+      color: white;
+      padding: 10px 14px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .upload-label input { display: none; }
+
+    .preview {
+      margin-top: 14px;
+      width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: #fff;
+      padding: 10px;
+      display: none;
+    }
+
+    .preview.show { display: block; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .primary-btn {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 14px 30px rgba(37, 99, 235, 0.18);
+    }
+
+    .primary-btn:disabled, .ghost-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .ghost-btn {
+      background: white;
+      color: #475569;
+      border: 1px solid var(--border);
+    }
+
+    .status {
+      margin-top: 16px;
+      border-radius: 18px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      background: white;
+      color: #334155;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .status.loading {
+      border-color: #a5f3fc;
+      background: #ecfeff;
+      color: #155e75;
+    }
+
+    .result-shell {
+      min-height: 430px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 16px;
+    }
+
+    .result-empty {
+      min-height: 395px;
+      border-radius: 20px;
+      border: 1px dashed var(--border);
+      background: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      text-align: center;
+      color: #94a3b8;
+      gap: 8px;
+    }
+
+    .result-image {
+      width: 100%;
+      min-height: 395px;
+      max-height: 520px;
+      object-fit: contain;
+      background: white;
+      border-radius: 18px;
+      display: none;
+    }
+
+    .result-image.show { display: block; }
+
+    .meta {
+      margin-top: 16px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .meta-box {
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-size: 14px;
+      line-height: 1.7;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+      color: #92400e;
+      display: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .helper {
+      margin-top: 18px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    .small-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 980px) {
+      .page { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <section class="card">
+      <div class="top">
+        <div>
+          <p class="eyebrow">GPT-Image-2 Tool</p>
+          <h1>本地双击运行图片工具</h1>
+          <p class="desc">这是纯 HTML 单文件版。你可以直接双击本地打开，不需要 npm，不需要服务器。适合你自己本地快速使用。</p>
+        </div>
+        <div class="summary">
+          <div><strong>当前范围</strong></div>
+          <div>1. 自定义 Base URL / API Key / 模型</div>
+          <div>2. 文生图</div>
+          <div>3. 垫图</div>
+          <div>4. 1K / 2K + 常见比例映射</div>
+          <div>5. 复制图片地址 / 下载图片</div>
+        </div>
+      </div>
+
+      <div class="modes">
+        <button id="mode-generate" class="mode-btn active" type="button">文生图</button>
+        <button id="mode-edit" class="mode-btn" type="button">垫图</button>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="baseURL">Base URL</label>
+          <input id="baseURL" type="text" value="https://hub.tokenpanda.top/v1" placeholder="https://your-gateway/v1" />
+        </div>
+        <div>
+          <label for="apiKey">API Key</label>
+          <input id="apiKey" type="password" placeholder="sk-..." />
+        </div>
+        <div>
+          <label for="model">模型</label>
+          <input id="model" type="text" value="gpt-image-2" placeholder="gpt-image-2" />
+        </div>
+        <div>
+          <label for="sizePreset">清晰度 / 比例</label>
+          <select id="sizePreset">
+            <option value="1k-square">1K · 1:1</option>
+            <option value="1k-landscape">1K · 16:9</option>
+            <option value="1k-portrait">1K · 9:16</option>
+            <option value="1k-4-3">1K · 4:3</option>
+            <option value="1k-3-4">1K · 3:4</option>
+            <option value="2k-square">2K · 1:1</option>
+            <option value="2k-landscape">2K · 16:9</option>
+            <option value="2k-portrait">2K · 9:16</option>
+            <option value="2k-4-3">2K · 4:3</option>
+            <option value="2k-3-4">2K · 3:4</option>
+          </select>
+          <div class="size-note">说明：这里展示的是给供应商请求时的比例语义。页面内部会自动映射成实际尺寸值；部分第三方接口未必支持全部 2K 选项，如失败请切回 1K。</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <label for="prompt">提示词</label>
+        <textarea id="prompt" placeholder="例如：白色狐狸站在月光下，电影感，超细节，柔和体积光。补充：画幅比例 16:9，高清，适合做横版封面。"></textarea>
+      </div>
+
+      <div id="uploadBox" class="upload-box">
+        <div class="upload-top">
+          <div>
+            <div style="font-weight: 700; color: #1e293b; margin-bottom: 4px;">参考图上传</div>
+            <div class="muted" style="font-size: 12px;">垫图模式下必须先上传一张参考图。</div>
+          </div>
+          <label class="upload-label">
+            选择图片
+            <input id="imageInput" type="file" accept="image/*" />
+          </label>
+        </div>
+        <img id="previewImage" class="preview" alt="参考图预览" />
+      </div>
+
+      <div class="actions">
+        <button id="generateBtn" class="primary-btn" type="button">生成图片</button>
+        <button id="clearBtn" class="ghost-btn" type="button">清空</button>
+      </div>
+
+      <div id="statusBox" class="status">准备就绪</div>
+
+      <div class="helper">
+        注意：这是前端直连方案。若你的第三方中转站不允许浏览器跨域（CORS），那就会请求失败。这不是页面坏了，而是接口策略限制。比例选项的意义是给供应商发送更直观的画幅请求，底层仍会映射成实际尺寸值。
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>结果区</h2>
+      <p class="muted">兼容 `data[0].url` 与 `data[0].b64_json` 两种常见返回。</p>
+
+      <div class="result-shell">
+        <div id="resultEmpty" class="result-empty">
+          <div style="font-size: 16px; font-weight: 700; color: #94a3b8;">还没有生成结果</div>
+          <div style="font-size: 13px;">填好左侧内容后点击生成。</div>
+        </div>
+        <img id="resultImage" class="result-image" alt="生成结果" />
+      </div>
+
+      <div class="small-actions">
+        <button id="copyUrlBtn" class="ghost-btn" type="button" disabled>复制图片地址</button>
+        <button id="downloadBtn" class="ghost-btn" type="button" disabled>下载图片</button>
+      </div>
+
+      <div class="meta">
+        <div id="revisedPromptBox" class="meta-box"></div>
+      </div>
+
+      <div class="helper" style="margin-top: 20px;">
+        使用说明：<br>
+        1. Base URL 填你的第三方中转站 OpenAI 兼容地址，通常带 `/v1`。<br>
+        2. API Key 直接填中转 key。<br>
+        3. 模型默认 `gpt-image-2`。<br>
+        4. 清晰度 / 比例是面向供应商请求语义的 UI，页面内部自动映射到底层尺寸。<br>
+        5. 文生图不用传图；垫图模式必须先上传参考图。<br>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SIZE_PRESET_MAP = {
+      '1k-square': { label: '1K · 1:1', size: '1024x1024' },
+      '1k-landscape': { label: '1K · 16:9', size: '1536x1024' },
+      '1k-portrait': { label: '1K · 9:16', size: '1024x1536' },
+      '1k-4-3': { label: '1K · 4:3', size: '1408x1056' },
+      '1k-3-4': { label: '1K · 3:4', size: '1056x1408' },
+      '2k-square': { label: '2K · 1:1', size: '2048x2048' },
+      '2k-landscape': { label: '2K · 16:9', size: '2048x1152' },
+      '2k-portrait': { label: '2K · 9:16', size: '1152x2048' },
+      '2k-4-3': { label: '2K · 4:3', size: '2048x1536' },
+      '2k-3-4': { label: '2K · 3:4', size: '1536x2048' },
+    }
+
+    const state = {
+      mode: 'generate',
+      imageFile: null,
+      previewUrl: '',
+      resultUrl: '',
+      resultDataUrl: '',
+      resultFilename: 'generated-image.png',
+    }
+
+    const modeGenerateBtn = document.getElementById('mode-generate')
+    const modeEditBtn = document.getElementById('mode-edit')
+    const uploadBox = document.getElementById('uploadBox')
+    const imageInput = document.getElementById('imageInput')
+    const previewImage = document.getElementById('previewImage')
+    const baseURLInput = document.getElementById('baseURL')
+    const apiKeyInput = document.getElementById('apiKey')
+    const modelInput = document.getElementById('model')
+    const sizePresetSelect = document.getElementById('sizePreset')
+    const promptInput = document.getElementById('prompt')
+    const generateBtn = document.getElementById('generateBtn')
+    const clearBtn = document.getElementById('clearBtn')
+    const statusBox = document.getElementById('statusBox')
+    const resultEmpty = document.getElementById('resultEmpty')
+    const resultImage = document.getElementById('resultImage')
+    const revisedPromptBox = document.getElementById('revisedPromptBox')
+    const copyUrlBtn = document.getElementById('copyUrlBtn')
+    const downloadBtn = document.getElementById('downloadBtn')
+
+    function getSelectedSizeConfig() {
+      return SIZE_PRESET_MAP[sizePresetSelect.value] || SIZE_PRESET_MAP['1k-square']
+    }
+
+    function setMode(mode) {
+      state.mode = mode
+      const isEdit = mode === 'edit'
+      modeGenerateBtn.classList.toggle('active', !isEdit)
+      modeEditBtn.classList.toggle('active', isEdit)
+      uploadBox.classList.toggle('show', isEdit)
+      generateBtn.textContent = isEdit ? '开始垫图生成' : '生成图片'
+      promptInput.placeholder = isEdit
+        ? '例如：保留主体轮廓，把服饰改成未来感白金长袍，背景改成神殿光影。补充：画幅比例 9:16，高清海报感。'
+        : '例如：白色狐狸站在月光下，电影感，超细节，柔和体积光。补充：画幅比例 16:9，高清，适合做横版封面。'
+    }
+
+    function setStatus(message, loading = false) {
+      statusBox.textContent = message
+      statusBox.classList.toggle('loading', loading)
+    }
+
+    function setLoading(loading) {
+      generateBtn.disabled = loading
+      clearBtn.disabled = loading
+      imageInput.disabled = loading
+      baseURLInput.disabled = loading
+      apiKeyInput.disabled = loading
+      modelInput.disabled = loading
+      sizePresetSelect.disabled = loading
+      promptInput.disabled = loading
+      modeGenerateBtn.disabled = loading
+      modeEditBtn.disabled = loading
+      generateBtn.textContent = loading
+        ? (state.mode === 'edit' ? '垫图生成中...' : '生成中...')
+        : (state.mode === 'edit' ? '开始垫图生成' : '生成图片')
+    }
+
+    function resetResult() {
+      state.resultUrl = ''
+      state.resultDataUrl = ''
+      resultImage.src = ''
+      resultImage.classList.remove('show')
+      resultEmpty.style.display = 'flex'
+      revisedPromptBox.style.display = 'none'
+      revisedPromptBox.textContent = ''
+      copyUrlBtn.disabled = true
+      downloadBtn.disabled = true
+    }
+
+    function renderResult(payload) {
+      resetResult()
+
+      if (payload.url) {
+        state.resultUrl = payload.url
+        resultImage.src = payload.url
+      } else if (payload.b64_json) {
+        state.resultDataUrl = `data:image/png;base64,${payload.b64_json}`
+        resultImage.src = state.resultDataUrl
+      } else {
+        throw new Error('返回结果里没有 url 或 b64_json')
+      }
+
+      resultEmpty.style.display = 'none'
+      resultImage.classList.add('show')
+      downloadBtn.disabled = false
+      copyUrlBtn.disabled = !state.resultUrl
+
+      if (payload.revised_prompt) {
+        revisedPromptBox.style.display = 'block'
+        revisedPromptBox.textContent = `模型修订后的提示词：\n${payload.revised_prompt}`
+      }
+    }
+
+    function normalizeErrorMessage(message) {
+      if (/Failed to fetch/i.test(message)) {
+        return '请求失败。大概率是接口不允许浏览器跨域（CORS），或者地址不可达。'
+      }
+      if (/temporarily unavailable|overloaded|upstream/i.test(message)) {
+        return '上游图片服务暂时不可用，通常是服务拥堵或临时故障。你可以稍后重试，或换一个模型/接口再试。'
+      }
+      if (/size/i.test(message) || /resolution/i.test(message)) {
+        return '当前供应商可能不支持这个清晰度 / 比例组合。建议先切回 1K 再试。'
+      }
+      return message
+    }
+
+    async function submit() {
+      const baseURL = baseURLInput.value.trim()
+      const apiKey = apiKeyInput.value.trim()
+      const model = modelInput.value.trim() || 'gpt-image-2'
+      const sizeConfig = getSelectedSizeConfig()
+      const prompt = promptInput.value.trim()
+
+      if (!baseURL) return setStatus('请先填写 Base URL。')
+      if (!apiKey) return setStatus('请先填写 API Key。')
+      if (!prompt) return setStatus('请先填写提示词。')
+      if (state.mode === 'edit' && !state.imageFile) return setStatus('垫图模式必须先上传参考图。')
+
+      setLoading(true)
+      resetResult()
+      setStatus(`${state.mode === 'edit' ? '正在根据参考图生成图片...' : '正在生成图片...'} 当前规格：${sizeConfig.label} → ${sizeConfig.size}`, true)
+
+      try {
+        if (state.mode === 'generate') {
+          const response = await fetch(`${baseURL.replace(/\/$/, '')}/images/generations`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              prompt,
+              size: sizeConfig.size,
+            }),
+          })
+
+          const data = await response.json()
+          if (!response.ok) throw new Error(data.error?.message || data.error || '生成失败')
+          renderResult(data.data?.[0] ? data.data[0] : data)
+          setStatus(`生成完成。当前规格：${sizeConfig.label}`)
+          return
+        }
+
+        const formData = new FormData()
+        formData.append('model', model)
+        formData.append('prompt', prompt)
+        formData.append('size', sizeConfig.size)
+        formData.append('image', state.imageFile)
+
+        const response = await fetch(`${baseURL.replace(/\/$/, '')}/images/edits`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${apiKey}`,
+          },
+          body: formData,
+        })
+
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.error?.message || data.error || '垫图生成失败')
+        renderResult(data.data?.[0] ? data.data[0] : data)
+        setStatus(`垫图生成完成。当前规格：${sizeConfig.label}`)
+      } catch (error) {
+        setStatus(normalizeErrorMessage(error instanceof Error ? error.message : '请求失败，请稍后重试。'))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    modeGenerateBtn.addEventListener('click', () => setMode('generate'))
+    modeEditBtn.addEventListener('click', () => setMode('edit'))
+
+    imageInput.addEventListener('change', (event) => {
+      const file = event.target.files?.[0] || null
+      state.imageFile = file
+      if (state.previewUrl) URL.revokeObjectURL(state.previewUrl)
+      state.previewUrl = ''
+
+      if (!file) {
+        previewImage.classList.remove('show')
+        previewImage.src = ''
+        return
+      }
+
+      state.previewUrl = URL.createObjectURL(file)
+      previewImage.src = state.previewUrl
+      previewImage.classList.add('show')
+      setStatus('参考图已载入，可以开始垫图。')
+    })
+
+    generateBtn.addEventListener('click', submit)
+
+    clearBtn.addEventListener('click', () => {
+      promptInput.value = ''
+      apiKeyInput.value = ''
+      imageInput.value = ''
+      state.imageFile = null
+      sizePresetSelect.value = '1k-square'
+      if (state.previewUrl) URL.revokeObjectURL(state.previewUrl)
+      state.previewUrl = ''
+      previewImage.src = ''
+      previewImage.classList.remove('show')
+      resetResult()
+      setStatus('已清空。')
+    })
+
+    copyUrlBtn.addEventListener('click', async () => {
+      if (!state.resultUrl) return
+      try {
+        await navigator.clipboard.writeText(state.resultUrl)
+        setStatus('图片地址已复制。')
+      } catch {
+        setStatus('复制失败。当前浏览器可能禁止本地页面使用剪贴板接口。')
+      }
+    })
+
+    downloadBtn.addEventListener('click', async () => {
+      const href = state.resultUrl || state.resultDataUrl
+      if (!href) return
+
+      const link = document.createElement('a')
+      link.href = href
+      link.download = state.resultFilename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      setStatus('已触发下载。')
+    })
+
+    setMode('generate')
+    resetResult()
+  </script>
+</body>
+</html>
